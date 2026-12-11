@@ -8,8 +8,9 @@ namespace SavApp
     public class FormClient : Form
     {
         private readonly int _utilisateurId;
-        private readonly string _nom;
+        private string _nom;
 
+        private Label lblBienvenue;
         private TextBox txtCodeProduit;
         private TextBox txtDescription;
         private Button btnPhoto;
@@ -31,12 +32,12 @@ namespace SavApp
         {
             Text = "SAV - Espace client";
             Width = 820;
-            Height = 640;
+            Height = 660;
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
 
-            var lblBienvenue = new Label
+            lblBienvenue = new Label
             {
                 Text = $"Bonjour {_nom}",
                 Font = new Font("Segoe UI", 14, FontStyle.Bold),
@@ -53,11 +54,22 @@ namespace SavApp
             };
             btnDeconnexion.Click += (s, e) => Close();
 
+            // ---------- Onglets ----------
+            var onglets = new TabControl
+            {
+                Location = new Point(10, 55),
+                Size = new Size(785, 545)
+            };
+
+            var ongletDemandes = new TabPage("Mes demandes");
+            var ongletCompte = new TabPage("Mon compte");
+
+            // ---------- Onglet "Mes demandes" ----------
             var groupe = new GroupBox
             {
                 Text = "Nouvelle demande SAV",
-                Location = new Point(20, 55),
-                Size = new Size(760, 235)
+                Location = new Point(8, 8),
+                Size = new Size(755, 235)
             };
 
             var lblCode = new Label { Text = "Code produit", Location = new Point(15, 28), AutoSize = true };
@@ -67,7 +79,7 @@ namespace SavApp
             txtDescription = new TextBox
             {
                 Location = new Point(15, 100),
-                Width = 730,
+                Width = 725,
                 Height = 70,
                 Multiline = true,
                 ScrollBars = ScrollBars.Vertical
@@ -87,7 +99,7 @@ namespace SavApp
             btnEnvoyer = new Button
             {
                 Text = "Envoyer la demande",
-                Location = new Point(590, 178),
+                Location = new Point(585, 178),
                 Width = 155,
                 Height = 35,
                 BackColor = Color.FromArgb(30, 90, 180),
@@ -99,7 +111,7 @@ namespace SavApp
             lblMessage = new Label
             {
                 Location = new Point(15, 213),
-                Width = 730,
+                Width = 725,
                 ForeColor = Color.Red,
                 AutoSize = false
             };
@@ -115,7 +127,7 @@ namespace SavApp
                 Text = "Mes demandes",
                 Font = new Font("Segoe UI", 11, FontStyle.Bold),
                 AutoSize = true,
-                Location = new Point(20, 302)
+                Location = new Point(8, 252)
             };
 
             var lblAstuce = new Label
@@ -123,13 +135,13 @@ namespace SavApp
                 Text = "Double-cliquez sur une demande pour voir les réponses de l'agent",
                 ForeColor = Color.Gray,
                 AutoSize = true,
-                Location = new Point(150, 307)
+                Location = new Point(140, 257)
             };
 
             var btnActualiser = new Button
             {
                 Text = "Actualiser",
-                Location = new Point(670, 298),
+                Location = new Point(653, 248),
                 Width = 110,
                 Height = 28
             };
@@ -137,8 +149,8 @@ namespace SavApp
 
             grille = new DataGridView
             {
-                Location = new Point(20, 330),
-                Size = new Size(760, 255),
+                Location = new Point(8, 280),
+                Size = new Size(755, 220),
                 ReadOnly = true,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
@@ -148,16 +160,31 @@ namespace SavApp
                 BackgroundColor = Color.White
             };
             grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "N°", Width = 50 });
-            grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "CodeProduit", HeaderText = "Code produit", Width = 120 });
+            grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "CodeProduit", HeaderText = "Code produit", Width = 110 });
             grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Description", HeaderText = "Description", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
-            grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Statut", HeaderText = "Statut", Width = 100 });
-            grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "DateCreation", HeaderText = "Date", Width = 130 });
+            grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Statut", HeaderText = "Statut", Width = 90 });
+            grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Solution", HeaderText = "Solution", Width = 110 });
+            grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "DateCreation", HeaderText = "Date", Width = 125 });
             grille.CellDoubleClick += Grille_CellDoubleClick;
 
-            Controls.AddRange(new Control[]
+            ongletDemandes.Controls.AddRange(new Control[]
             {
-                lblBienvenue, btnDeconnexion, groupe, lblMesDemandes, lblAstuce, btnActualiser, grille
+                groupe, lblMesDemandes, lblAstuce, btnActualiser, grille
             });
+
+            // ---------- Onglet "Mon compte" ----------
+            var panelCompte = new PanelCompte(_utilisateurId) { Dock = DockStyle.Fill };
+            panelCompte.NomModifie += nouveauNom =>
+            {
+                _nom = nouveauNom;
+                lblBienvenue.Text = $"Bonjour {_nom}";
+            };
+            ongletCompte.Controls.Add(panelCompte);
+
+            onglets.TabPages.Add(ongletDemandes);
+            onglets.TabPages.Add(ongletCompte);
+
+            Controls.AddRange(new Control[] { lblBienvenue, btnDeconnexion, onglets });
         }
 
         private void Grille_CellDoubleClick(object sender, DataGridViewCellEventArgs e)

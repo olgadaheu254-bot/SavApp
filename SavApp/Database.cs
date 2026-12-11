@@ -12,6 +12,7 @@ namespace SavApp
         public string Description { get; set; }
         public string CheminPhoto { get; set; }
         public string Statut { get; set; }
+        public string Solution { get; set; }
         public string DateCreation { get; set; }
     }
 
@@ -24,7 +25,17 @@ namespace SavApp
         public string Description { get; set; }
         public string CheminPhoto { get; set; }
         public string Statut { get; set; }
+        public string Solution { get; set; }
         public string DateCreation { get; set; }
+    }
+
+    public class Adresse
+    {
+        public int Id { get; set; }
+        public string Libelle { get; set; }
+        public string Rue { get; set; }
+        public string CodePostal { get; set; }
+        public string Ville { get; set; }
     }
 
     public class MessageTicket
@@ -76,6 +87,32 @@ namespace SavApp
                     Contenu TEXT NOT NULL,
                     DateEnvoi TEXT NOT NULL,
                     FOREIGN KEY (TicketId) REFERENCES Tickets(Id)
+                );
+
+                CREATE TABLE IF NOT EXISTS Solutions (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    TicketId INTEGER NOT NULL,
+                    TypeSolution TEXT NOT NULL,
+                    Commentaire TEXT,
+                    DateSolution TEXT NOT NULL,
+                    FOREIGN KEY (TicketId) REFERENCES Tickets(Id)
+                );
+
+                CREATE TABLE IF NOT EXISTS Profils (
+                    UtilisateurId INTEGER PRIMARY KEY,
+                    Telephone TEXT,
+                    CheminPhoto TEXT,
+                    FOREIGN KEY (UtilisateurId) REFERENCES Utilisateurs(Id)
+                );
+
+                CREATE TABLE IF NOT EXISTS Adresses (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    UtilisateurId INTEGER NOT NULL,
+                    Libelle TEXT NOT NULL,
+                    Rue TEXT NOT NULL,
+                    CodePostal TEXT NOT NULL,
+                    Ville TEXT NOT NULL,
+                    FOREIGN KEY (UtilisateurId) REFERENCES Utilisateurs(Id)
                 );
             ";
             command.ExecuteNonQuery();
@@ -169,10 +206,11 @@ namespace SavApp
 
             var command = connection.CreateCommand();
             command.CommandText = @"
-                SELECT Id, CodeProduit, Description, CheminPhoto, Statut, DateCreation
-                FROM Tickets
-                WHERE UtilisateurId = $uid
-                ORDER BY Id DESC";
+                SELECT t.Id, t.CodeProduit, t.Description, t.CheminPhoto, t.Statut, t.DateCreation,
+                       (SELECT s.TypeSolution FROM Solutions s WHERE s.TicketId = t.Id ORDER BY s.Id DESC LIMIT 1)
+                FROM Tickets t
+                WHERE t.UtilisateurId = $uid
+                ORDER BY t.Id DESC";
             command.Parameters.AddWithValue("$uid", utilisateurId);
 
             using var reader = command.ExecuteReader();
@@ -185,7 +223,8 @@ namespace SavApp
                     Description = reader.GetString(2),
                     CheminPhoto = reader.IsDBNull(3) ? "" : reader.GetString(3),
                     Statut = reader.GetString(4),
-                    DateCreation = reader.GetString(5)
+                    DateCreation = reader.GetString(5),
+                    Solution = reader.IsDBNull(6) ? "" : reader.GetString(6)
                 });
             }
             return tickets;
@@ -202,7 +241,8 @@ namespace SavApp
 
             var command = connection.CreateCommand();
             command.CommandText = @"
-                SELECT t.Id, u.Nom, u.Email, t.CodeProduit, t.Description, t.CheminPhoto, t.Statut, t.DateCreation
+                SELECT t.Id, u.Nom, u.Email, t.CodeProduit, t.Description, t.CheminPhoto, t.Statut, t.DateCreation,
+                       (SELECT s.TypeSolution FROM Solutions s WHERE s.TicketId = t.Id ORDER BY s.Id DESC LIMIT 1)
                 FROM Tickets t
                 JOIN Utilisateurs u ON u.Id = t.UtilisateurId
                 WHERE ($statut = '' OR t.Statut = $statut)
@@ -225,7 +265,8 @@ namespace SavApp
                     Description = reader.GetString(4),
                     CheminPhoto = reader.IsDBNull(5) ? "" : reader.GetString(5),
                     Statut = reader.GetString(6),
-                    DateCreation = reader.GetString(7)
+                    DateCreation = reader.GetString(7),
+                    Solution = reader.IsDBNull(8) ? "" : reader.GetString(8)
                 });
             }
             return tickets;
@@ -240,6 +281,24 @@ namespace SavApp
             command.CommandText = "UPDATE Tickets SET Statut = $statut WHERE Id = $id";
             command.Parameters.AddWithValue("$statut", nouveauStatut);
             command.Parameters.AddWithValue("$id", ticketId);
+
+            command.ExecuteNonQuery();
+        }
+
+        // typeSolution = "Réparation", "Échange" ou "Remboursement"
+        public static void EnregistrerSolution(int ticketId, string typeSolution, string commentaire)
+        {
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+
+            var command = connection.CreateCommand();
+            command.CommandText = @"
+                INSERT INTO Solutions (TicketId, TypeSolution, Commentaire, DateSolution)
+                VALUES ($ticket, $type, $commentaire, $date)";
+            command.Parameters.AddWithValue("$ticket", ticketId);
+            command.Parameters.AddWithValue("$type", typeSolution);
+            command.Parameters.AddWithValue("$commentaire", commentaire ?? "");
+            command.Parameters.AddWithValue("$date", DateTime.Now.ToString("yyyy-MM-dd HH:mm"));
 
             command.ExecuteNonQuery();
         }
@@ -292,6 +351,193 @@ namespace SavApp
                 });
             }
             return messages;
+        }
+
+        // ---------- Compte client ----------
+
+        public static (string Nom, string Email, string Telephone, string CheminPhoto)? RecupererProfil(int utilisateurId)
+        {
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+
+            var command = connection.CreateCommand();
+            command.CommandText = @"
+                SELECT u.Nom, u.Email, p.Telephone, p.CheminPhoto
+                FROM Utilisateurs u
+                LEFT JOIN Profils p ON p.UtilisateurId = u.Id
+                WHERE u.Id = $id";
+            command.Parameters.AddWithValue("$id", utilisateurId);
+
+            using var reader = command.ExecuteReader();
+            if (reader.Read())
+            {
+                return (
+                    reader.GetString(0),
+                    reader.GetString(1),
+                    reader.IsDBNull(2) ? "" : reader.GetString(2),
+                    reader.IsDBNull(3) ? "" : reader.GetString(3)
+                );
+            }
+            return null;
+        }
+
+        public static bool EmailUtiliseParAutre(string email, int utilisateurId)
+        {
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+
+            var command = connection.CreateCommand();
+            command.CommandText = "SELECT COUNT(*) FROM Utilisateurs WHERE Email = $email AND Id <> $id";
+            command.Parameters.AddWithValue("$email", email);
+            command.Parameters.AddWithValue("$id", utilisateurId);
+
+            long count = (long)command.ExecuteScalar()!;
+            return count > 0;
+        }
+
+        public static void MettreAJourProfil(int utilisateurId, string nom, string email, string telephone)
+        {
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+
+            var miseAJour = connection.CreateCommand();
+            miseAJour.CommandText = "UPDATE Utilisateurs SET Nom = $nom, Email = $email WHERE Id = $id";
+            miseAJour.Parameters.AddWithValue("$nom", nom);
+            miseAJour.Parameters.AddWithValue("$email", email);
+            miseAJour.Parameters.AddWithValue("$id", utilisateurId);
+            miseAJour.ExecuteNonQuery();
+
+            var profil = connection.CreateCommand();
+            profil.CommandText = @"
+                INSERT INTO Profils (UtilisateurId, Telephone) VALUES ($id, $tel)
+                ON CONFLICT(UtilisateurId) DO UPDATE SET Telephone = excluded.Telephone";
+            profil.Parameters.AddWithValue("$id", utilisateurId);
+            profil.Parameters.AddWithValue("$tel", telephone ?? "");
+            profil.ExecuteNonQuery();
+        }
+
+        // cheminPhoto = null pour retirer la photo
+        public static void EnregistrerPhotoProfil(int utilisateurId, string cheminPhoto)
+        {
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+
+            var command = connection.CreateCommand();
+            command.CommandText = @"
+                INSERT INTO Profils (UtilisateurId, CheminPhoto) VALUES ($id, $photo)
+                ON CONFLICT(UtilisateurId) DO UPDATE SET CheminPhoto = excluded.CheminPhoto";
+            command.Parameters.AddWithValue("$id", utilisateurId);
+            command.Parameters.AddWithValue("$photo", (object)cheminPhoto ?? DBNull.Value);
+
+            command.ExecuteNonQuery();
+        }
+
+        public static string RecupererHashMotDePasse(int utilisateurId)
+        {
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+
+            var command = connection.CreateCommand();
+            command.CommandText = "SELECT MotDePasseHash FROM Utilisateurs WHERE Id = $id";
+            command.Parameters.AddWithValue("$id", utilisateurId);
+
+            return command.ExecuteScalar() as string;
+        }
+
+        public static void MettreAJourMotDePasse(int utilisateurId, string nouveauHash)
+        {
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+
+            var command = connection.CreateCommand();
+            command.CommandText = "UPDATE Utilisateurs SET MotDePasseHash = $hash WHERE Id = $id";
+            command.Parameters.AddWithValue("$hash", nouveauHash);
+            command.Parameters.AddWithValue("$id", utilisateurId);
+
+            command.ExecuteNonQuery();
+        }
+
+        // ---------- Adresses du client ----------
+
+        public static List<Adresse> RecupererAdresses(int utilisateurId)
+        {
+            var adresses = new List<Adresse>();
+
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+
+            var command = connection.CreateCommand();
+            command.CommandText = @"
+                SELECT Id, Libelle, Rue, CodePostal, Ville
+                FROM Adresses
+                WHERE UtilisateurId = $uid
+                ORDER BY Id ASC";
+            command.Parameters.AddWithValue("$uid", utilisateurId);
+
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                adresses.Add(new Adresse
+                {
+                    Id = reader.GetInt32(0),
+                    Libelle = reader.GetString(1),
+                    Rue = reader.GetString(2),
+                    CodePostal = reader.GetString(3),
+                    Ville = reader.GetString(4)
+                });
+            }
+            return adresses;
+        }
+
+        public static void AjouterAdresse(int utilisateurId, string libelle, string rue, string codePostal, string ville)
+        {
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+
+            var command = connection.CreateCommand();
+            command.CommandText = @"
+                INSERT INTO Adresses (UtilisateurId, Libelle, Rue, CodePostal, Ville)
+                VALUES ($uid, $libelle, $rue, $cp, $ville)";
+            command.Parameters.AddWithValue("$uid", utilisateurId);
+            command.Parameters.AddWithValue("$libelle", libelle);
+            command.Parameters.AddWithValue("$rue", rue);
+            command.Parameters.AddWithValue("$cp", codePostal);
+            command.Parameters.AddWithValue("$ville", ville);
+
+            command.ExecuteNonQuery();
+        }
+
+        public static void ModifierAdresse(int adresseId, int utilisateurId, string libelle, string rue, string codePostal, string ville)
+        {
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+
+            var command = connection.CreateCommand();
+            command.CommandText = @"
+                UPDATE Adresses
+                SET Libelle = $libelle, Rue = $rue, CodePostal = $cp, Ville = $ville
+                WHERE Id = $id AND UtilisateurId = $uid";
+            command.Parameters.AddWithValue("$libelle", libelle);
+            command.Parameters.AddWithValue("$rue", rue);
+            command.Parameters.AddWithValue("$cp", codePostal);
+            command.Parameters.AddWithValue("$ville", ville);
+            command.Parameters.AddWithValue("$id", adresseId);
+            command.Parameters.AddWithValue("$uid", utilisateurId);
+
+            command.ExecuteNonQuery();
+        }
+
+        public static void SupprimerAdresse(int adresseId, int utilisateurId)
+        {
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+
+            var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM Adresses WHERE Id = $id AND UtilisateurId = $uid";
+            command.Parameters.AddWithValue("$id", adresseId);
+            command.Parameters.AddWithValue("$uid", utilisateurId);
+
+            command.ExecuteNonQuery();
         }
     }
 }

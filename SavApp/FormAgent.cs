@@ -21,6 +21,7 @@ namespace SavApp
         private Label lblAucunePhoto;
         private ComboBox cmbNouveauStatut;
         private Button btnMiseAJour;
+        private Button btnSolution;
         private Button btnConversation;
         private Button btnHistorique;
         private Label lblMessage;
@@ -101,7 +102,7 @@ namespace SavApp
             grille = new DataGridView
             {
                 Location = new Point(20, 125),
-                Size = new Size(960, 270),
+                Size = new Size(960, 240),
                 ReadOnly = true,
                 AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false,
@@ -112,11 +113,12 @@ namespace SavApp
                 BackgroundColor = Color.White
             };
             grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Id", HeaderText = "N°", Width = 50 });
-            grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Client", HeaderText = "Client", Width = 130 });
-            grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "CodeProduit", HeaderText = "Code produit", Width = 110 });
+            grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Client", HeaderText = "Client", Width = 120 });
+            grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "CodeProduit", HeaderText = "Code produit", Width = 100 });
             grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Description", HeaderText = "Description", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
-            grille.Columns.Add(new DataGridViewTextBoxColumn { Name = "colStatut", DataPropertyName = "Statut", HeaderText = "Statut", Width = 100 });
-            grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "DateCreation", HeaderText = "Date", Width = 130 });
+            grille.Columns.Add(new DataGridViewTextBoxColumn { Name = "colStatut", DataPropertyName = "Statut", HeaderText = "Statut", Width = 90 });
+            grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "Solution", HeaderText = "Solution", Width = 110 });
+            grille.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = "DateCreation", HeaderText = "Date", Width = 125 });
             grille.SelectionChanged += (s, e) => AfficherDetail();
             grille.CellFormatting += Grille_CellFormatting;
 
@@ -124,14 +126,14 @@ namespace SavApp
             var groupe = new GroupBox
             {
                 Text = "Détail de la demande",
-                Location = new Point(20, 405),
-                Size = new Size(960, 265)
+                Location = new Point(20, 375),
+                Size = new Size(960, 285)
             };
 
             txtDetail = new TextBox
             {
                 Location = new Point(15, 25),
-                Size = new Size(470, 225),
+                Size = new Size(470, 245),
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
@@ -141,7 +143,7 @@ namespace SavApp
             picPhoto = new PictureBox
             {
                 Location = new Point(500, 25),
-                Size = new Size(250, 225),
+                Size = new Size(250, 245),
                 SizeMode = PictureBoxSizeMode.Zoom,
                 BorderStyle = BorderStyle.FixedSingle
             };
@@ -149,15 +151,15 @@ namespace SavApp
             {
                 Text = "Aucune photo",
                 AutoSize = true,
-                Location = new Point(75, 100),
+                Location = new Point(75, 110),
                 BackColor = Color.Transparent
             };
             picPhoto.Controls.Add(lblAucunePhoto);
 
-            var lblNouveauStatut = new Label { Text = "Nouveau statut", Location = new Point(770, 25), AutoSize = true };
+            var lblNouveauStatut = new Label { Text = "Nouveau statut", Location = new Point(770, 22), AutoSize = true };
             cmbNouveauStatut = new ComboBox
             {
-                Location = new Point(770, 45),
+                Location = new Point(770, 42),
                 Width = 175,
                 DropDownStyle = ComboBoxStyle.DropDownList
             };
@@ -166,21 +168,33 @@ namespace SavApp
             btnMiseAJour = new Button
             {
                 Text = "Mettre à jour le statut",
-                Location = new Point(770, 75),
+                Location = new Point(770, 70),
                 Width = 175,
-                Height = 35,
+                Height = 30,
                 BackColor = Color.FromArgb(30, 130, 76),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
             };
             btnMiseAJour.Click += BtnMiseAJour_Click;
 
+            btnSolution = new Button
+            {
+                Text = "Proposer une solution",
+                Location = new Point(770, 106),
+                Width = 175,
+                Height = 30,
+                BackColor = Color.FromArgb(200, 110, 20),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat
+            };
+            btnSolution.Click += BtnSolution_Click;
+
             btnConversation = new Button
             {
                 Text = "Répondre au client",
-                Location = new Point(770, 120),
+                Location = new Point(770, 142),
                 Width = 175,
-                Height = 35,
+                Height = 30,
                 BackColor = Color.FromArgb(30, 90, 180),
                 ForeColor = Color.White,
                 FlatStyle = FlatStyle.Flat
@@ -190,24 +204,24 @@ namespace SavApp
             btnHistorique = new Button
             {
                 Text = "Historique du client",
-                Location = new Point(770, 163),
+                Location = new Point(770, 178),
                 Width = 175,
-                Height = 35,
+                Height = 30,
                 FlatStyle = FlatStyle.Standard
             };
             btnHistorique.Click += BtnHistorique_Click;
 
             lblMessage = new Label
             {
-                Location = new Point(770, 208),
-                Size = new Size(175, 42),
+                Location = new Point(770, 214),
+                Size = new Size(175, 52),
                 AutoSize = false
             };
 
             groupe.Controls.AddRange(new Control[]
             {
                 txtDetail, picPhoto, lblNouveauStatut, cmbNouveauStatut,
-                btnMiseAJour, btnConversation, btnHistorique, lblMessage
+                btnMiseAJour, btnSolution, btnConversation, btnHistorique, lblMessage
             });
 
             Controls.AddRange(new Control[]
@@ -272,19 +286,24 @@ namespace SavApp
                 cmbNouveauStatut.SelectedIndex = -1;
                 cmbNouveauStatut.Enabled = false;
                 btnMiseAJour.Enabled = false;
+                btnSolution.Enabled = false;
                 btnConversation.Enabled = false;
                 btnHistorique.Enabled = false;
                 return;
             }
 
+            string solution = string.IsNullOrEmpty(ticket.Solution) ? "aucune pour le moment" : ticket.Solution;
+
             txtDetail.Text =
                 $"Client : {ticket.Client} ({ticket.Email}){Environment.NewLine}" +
                 $"Code produit : {ticket.CodeProduit}{Environment.NewLine}" +
-                $"Date : {ticket.DateCreation}{Environment.NewLine}{Environment.NewLine}" +
+                $"Date : {ticket.DateCreation}{Environment.NewLine}" +
+                $"Solution proposée : {solution}{Environment.NewLine}{Environment.NewLine}" +
                 ticket.Description;
 
             cmbNouveauStatut.Enabled = true;
             btnMiseAJour.Enabled = true;
+            btnSolution.Enabled = true;
             btnConversation.Enabled = true;
             btnHistorique.Enabled = true;
             cmbNouveauStatut.SelectedItem = ticket.Statut;
@@ -324,10 +343,65 @@ namespace SavApp
             }
 
             Database.MettreAJourStatut(ticket.Id, nouveauStatut);
+
+            string corps =
+                $"Bonjour {ticket.Client},{Environment.NewLine}{Environment.NewLine}" +
+                $"Le statut de votre demande n°{ticket.Id} (produit {ticket.CodeProduit}) est passé à : {nouveauStatut}.{Environment.NewLine}{Environment.NewLine}" +
+                $"Vous pouvez suivre votre demande depuis l'application SAV.{Environment.NewLine}{Environment.NewLine}" +
+                $"Cordialement,{Environment.NewLine}Le service après-vente";
+
+            Cursor = Cursors.WaitCursor;
+            var resultat = Mailer.Envoyer(ticket.Email, $"SAV - Demande n°{ticket.Id} : {nouveauStatut}", corps);
+            Cursor = Cursors.Default;
+
             ChargerTickets();
 
-            lblMessage.ForeColor = Color.Green;
-            lblMessage.Text = "Statut mis à jour.";
+            lblMessage.ForeColor = resultat.Envoye ? Color.Green : Color.Red;
+            lblMessage.Text = "Statut mis à jour. " + resultat.Info;
+        }
+
+        private void BtnSolution_Click(object sender, EventArgs e)
+        {
+            var ticket = grille.CurrentRow?.DataBoundItem as TicketAgent;
+            if (ticket == null)
+                return;
+
+            using var fenetre = new FormSolution(ticket.Id);
+            if (fenetre.ShowDialog() != DialogResult.OK)
+                return;
+
+            string type = fenetre.TypeSolution;
+            string commentaire = fenetre.Commentaire;
+
+            Database.EnregistrerSolution(ticket.Id, type, commentaire);
+
+            // La solution apparaît aussi dans la conversation, visible par le client
+            string messageClient = $"Solution proposée : {type}.";
+            if (!string.IsNullOrWhiteSpace(commentaire))
+                messageClient += " " + commentaire;
+            Database.AjouterMessage(ticket.Id, "Agent", _nom, messageClient);
+
+            if (ticket.Statut == "Nouveau")
+                Database.MettreAJourStatut(ticket.Id, "En cours");
+
+            string corps =
+                $"Bonjour {ticket.Client},{Environment.NewLine}{Environment.NewLine}" +
+                $"Une solution a été proposée pour votre demande n°{ticket.Id} (produit {ticket.CodeProduit}) :{Environment.NewLine}" +
+                $"{type}{Environment.NewLine}";
+            if (!string.IsNullOrWhiteSpace(commentaire))
+                corps += $"{commentaire}{Environment.NewLine}";
+            corps +=
+                $"{Environment.NewLine}Vous pouvez consulter les détails et répondre depuis l'application SAV.{Environment.NewLine}{Environment.NewLine}" +
+                $"Cordialement,{Environment.NewLine}Le service après-vente";
+
+            Cursor = Cursors.WaitCursor;
+            var resultat = Mailer.Envoyer(ticket.Email, $"SAV - Solution proposée pour votre demande n°{ticket.Id}", corps);
+            Cursor = Cursors.Default;
+
+            ChargerTickets();
+
+            lblMessage.ForeColor = resultat.Envoye ? Color.Green : Color.Red;
+            lblMessage.Text = "Solution enregistrée. " + resultat.Info;
         }
 
         private void BtnConversation_Click(object sender, EventArgs e)
